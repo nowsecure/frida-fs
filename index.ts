@@ -760,16 +760,22 @@ const posixBackend: PlatformBackend = {
 
     readlinkSync(path: string): string {
         const pathStr = Memory.allocUtf8String(path);
+        const { readlink } = getPosixApi();
 
-        const linkSize = posixBackend.lstatSync(path).size.valueOf();
-        const buf = Memory.alloc(linkSize);
+        let capacity = 256;
+        while (true) {
+            const buf = Memory.alloc(capacity);
 
-        const result = getPosixApi().readlink(pathStr, buf, linkSize);
-        const n = result.value.valueOf();
-        if (n === -1)
-            throwPosixError(result.errno);
+            const result = readlink(pathStr, buf, capacity);
+            const n = result.value.valueOf();
+            if (n === -1)
+                throwPosixError(result.errno);
 
-        return buf.readUtf8String(n)!;
+            if (n < capacity)
+                return buf.readUtf8String(n)!;
+
+            capacity *= 2;
+        }
     },
 
     rmdirSync(path: string): void {
